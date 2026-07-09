@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Fleet OS Apex v10.8 | Ullswater Corporation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; -webkit-tap-highlight-color: transparent; background-color: #F8FAFC; color: #0F172A; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: slideUp 0.2s ease-out; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        .nav-active { background: #2563eb !important; color: white !important; box-shadow: 0 10px 15px -3px rgba(37, 99, 235, 0.4); }
+        .btn-press:active { transform: scale(0.96); opacity: 0.9; }
+        input, select, textarea { font-size: 16px !important; border: 1px solid #E2E8F0 !important; outline: none; transition: all 0.2s; }
+        
+        #login-overlay { position: fixed; inset: 0; z-index: 9999; background: #0f172a; display: flex; align-items: center; justify-content: center; }
+
+        @media print {
+            aside, header, .no-print, .actions-cell { display: none !important; }
+            main, body { overflow: visible !important; height: auto !important; display: block !important; padding: 0 !important; }
+            .tab-content { display: none !important; }
+            .tab-content.print-target { display: block !important; opacity: 1 !important; }
+            .print-header { display: block !important; margin-bottom: 2rem; border-bottom: 3px solid #000; padding-bottom: 1rem; }
+            
+            .receipt-print-only {
+                display: block !important;
+                width: 80mm;
+                margin: 0 auto;
+                padding: 10px;
+                color: black !important;
+                font-family: 'Courier New', Courier, monospace;
+            }
+            .print-signature-block {
+                display: flex !important;
+                justify-content: space-between;
+                margin-top: 50px;
+                border-top: 1px solid #ddd;
+                padding-top: 20px;
+            }
+        }
+        .print-header, .print-signature-block { display: none; }
+        .admin-only, .editor-only { display: none; }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden">
+
+    <div id="cloud-sync-banner" class="fixed bottom-4 right-4 bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl text-[11px] font-bold tracking-wide uppercase flex items-center gap-2 z-[9999] transition-all duration-300 opacity-0 translate-y-10">
+        <span id="sync-icon" class="animate-spin text-blue-400">⚡</span>
+        <span id="sync-text">Pushing changes to Cloud Storage...</span>
+    </div>
+
+    <div id="login-overlay">
+        <div class="bg-white p-10 rounded-[2.5rem] shadow-2xl w-full max-w-md border border-slate-200">
+            <div class="text-center mb-8">
+                <div class="bg-blue-600 w-16 h-16 rounded-2xl flex items-center justify-center text-white mx-auto mb-4"><i data-lucide="shield-check"></i></div>
+                <h2 class="text-2xl font-black uppercase tracking-tighter">Terminal Access</h2>
+            </div>
+            <div class="space-y-4">
+                <input type="text" id="user-input" class="w-full p-4 rounded-xl bg-slate-50 font-bold" placeholder="Username">
+                <input type="password" id="pass-input" class="w-full p-4 rounded-xl bg-slate-50 font-bold" placeholder="Password">
+                <button onclick="attemptLogin()" class="w-full bg-slate-900 text-white py-4 rounded-xl font-black text-xs uppercase tracking-widest shadow-xl">Login</button>
+            </div>
+            <p id="login-err" class="text-red-500 text-[10px] font-bold text-center mt-4 hidden">INVALID CREDENTIALS</p>
+        </div>
+    </div>
+
+    <aside class="hidden md:flex w-72 bg-slate-950 text-slate-400 flex-col z-50 no-print">
+        <div class="p-8 text-white font-extrabold flex items-center gap-3 border-b border-slate-800/50">
+            <div class="bg-blue-600 p-2 rounded-xl text-white shadow-lg"><i data-lucide="shield"></i></div>
+            <div class="flex flex-col uppercase">
+                <span class="text-sm tracking-widest leading-none text-blue-400">Ullswater</span>
+                <span class="text-xl font-black tracking-tighter">Corporation</span>
+            </div>
+        </div>
+        
+        <nav class="flex-1 px-4 py-6 space-y-2 overflow-y-auto">
+            <button onclick="switchTab('dashboard')" id="nav-dashboard" class="w-full flex items-center gap-4 p-4 rounded-2xl transition nav-active"><i data-lucide="layout-dashboard"></i> <span class="font-bold">Executive Board</span></button>
+            <button onclick="switchTab('fleet')" id="nav-fleet" class="w-full flex items-center gap-4 p-4 rounded-2xl transition hover:text-white"><i data-lucide="truck"></i> <span class="font-bold">Unit Performance</span></button>
+            <button onclick="switchTab('logistics')" id="nav-logistics" class="w-full flex items-center gap-4 p-4 rounded-2xl transition hover:text-white"><i data-lucide="navigation"></i> <span class="font-bold">Logistics Dept</span></button>
+            <button onclick="switchTab('staff')" id="nav-staff" class="w-full flex items-center gap-4 p-4 rounded-2xl transition hover:text-white"><i data-lucide="users"></i> <span class="font-bold">Staff & Payroll</span></button>
+            <button onclick="switchTab('inventory')" id="nav-inventory" class="w-full flex items-center gap-4 p-4 rounded-2xl transition hover:text-white"><i data-lucide="package"></i> <span class="font-bold">Parts & Supply</span></button>
+            <button onclick="switchTab('motorpool')" id="nav-motorpool" class="w-full flex items-center gap-4 p-4 rounded-2xl transition hover:text-white"><i data-lucide="wrench"></i> <span class="font-bold">Motorpool Logs</span></button>
+            <button onclick="switchTab('po')" id="nav-po" class="w-full flex items-center gap-4 p-4 rounded-2xl transition hover:text-white"><i data-lucide="file-text"></i> <span class="font-bold">Purchase Orders</span></button>
+            <button onclick="switchTab('finance')" id="nav-finance" class="w-full flex items-center gap-4 p-4 rounded-2xl transition hover:text-white"><i data-lucide="credit-card"></i> <span class="font-bold">Unified Ledger</span></button>
+            <button onclick="switchTab('users')" id="nav-users" class="admin-only w-full flex items-center gap-4 p-4 rounded-2xl transition hover:text-white text-blue-400"><i data-lucide="user-cog"></i> <span class="font-bold">User Access</span></button>
+        </nav>
+
+        <div class="p-4 bg-slate-900/50 m-4 rounded-2xl space-y-2 border border-slate-800">
+            <p id="display-user" class="text-[10px] text-center font-black text-slate-500 uppercase mb-2"></p>
+            <button onclick="saveJSON()" class="w-full flex items-center gap-3 p-3 hover:bg-blue-600 rounded-xl text-white text-[10px] font-black transition uppercase italic">
+                <i data-lucide="download" class="w-4 h-4"></i> Backup System (JSON)
+            </button>
+            <label class="editor-only w-full flex items-center gap-3 p-3 hover:bg-slate-800 rounded-xl text-white text-[10px] font-black transition uppercase cursor-pointer italic">
+                <i data-lucide="upload" class="w-4 h-4 text-green-400"></i> Restore System (JSON)
+                <input type="file" id="load-file" class="hidden" onchange="loadJSON(this)">
+            </label>
+            <button onclick="resetSystem()" class="admin-only w-full flex items-center gap-3 p-3 hover:bg-red-900/20 rounded-xl text-red-500 text-[10px] font-black transition uppercase">
+                <i data-lucide="refresh-ccw" class="w-4 h-4"></i> Wipe All Data
+            </button>
+            <button onclick="logout()" class="w-full flex items-center gap-3 p-3 hover:bg-slate-800 rounded-xl text-slate-400 text-[10px] font-black transition uppercase">
+                <i data-lucide="log-out" class="w-4 h-4"></i> Logout
+            </button>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col overflow-hidden">
+        <header class="h-20 bg-white border-b px-6 flex items-center justify-between no-print">
+            <h1 id="tab-title" class="text-lg font-black text-slate-800 uppercase tracking-widest italic">Executive Board</h1>
+            <div class="flex gap-2">
+                <button onclick="pullFromCloud()" class="bg-amber-500 hover:bg-amber-600 text-white px-4 py-2.5 rounded-xl font-black text-[10px] uppercase shadow-lg flex items-center gap-1">
+                    <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i> Pull From Cloud
+                </button>
+                <div class="relative group">
+                    <button class="bg-slate-900 text-white px-4 py-2.5 rounded-xl font-black text-[10px] uppercase shadow-lg">Data Tools</button>
+                    <div class="absolute right-0 mt-2 w-48 bg-white border rounded-2xl shadow-xl hidden group-hover:block z-[60]">
+                        <button onclick="exportCSV()" class="w-full text-left p-4 hover:bg-slate-50 text-[10px] font-black uppercase border-b">Export CSV (Excel-Ready)</button>
+                        <label class="editor-only w-full block p-4 hover:bg-slate-50 text-[10px] font-black uppercase cursor-pointer">
+                            Import CSV (Update)
+                            <input type="file" id="csv-import" class="hidden" onchange="importCSV(this)">
+                        </label>
+                    </div>
+                </div>
+                <button onclick="printDept()" class="bg-indigo-100 text-indigo-700 px-4 py-2.5 rounded-xl font-black text-[10px] uppercase border border-indigo-200">Print Ledger</button>
+                <button onclick="openModal('po')" class="editor-only bg-blue-900 text-white px-5 py-2.5 rounded-xl font-black text-[10px] uppercase shadow-lg">+ New Order (PO)</button>
+                <button onclick="openModal('exp')" class="editor-only bg-red-600 text-white px-5 py-2.5 rounded-xl font-black text-[10px] uppercase shadow-lg">+ Expense</button>
+                <button onclick="openModal('rev')" class="editor-only bg-green-600 text-white px-5 py-2.5 rounded-xl font-black text-[10px] uppercase shadow-lg">+ Income</button>
+                <button onclick="openModal('staff')" class="editor-only bg-blue-600 text-white px-5 py-2.5 rounded-xl font-black text-[10px] uppercase shadow-lg">+ Staff</button>
+                <button onclick="openModal('reg')" class="editor-only bg-slate-800 text-white px-5 py-2.5 rounded-xl font-black text-[10px] uppercase shadow-lg">+ Asset</button>
+            </div>
+        </header>
+
+        <section class="flex-1 overflow-y-auto p-4 md:p-8 space-y-6">
+            
+            <div class="print-header">
+                <h1 class="text-2xl font-black uppercase tracking-tighter">ULLSWATER CORPORATION</h1>
+                <p id="print-dept-name" class="text-blue-600 font-bold uppercase text-sm tracking-widest italic"></p>
+                <p class="text-slate-500 text-[10px] mt-1">Generated: <span id="print-date"></span></p>
+            </div>
+
+            <div id="tab-dashboard" class="tab-content active">
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white p-6 rounded-3xl border shadow-sm"><p class="text-green-600 text-[10px] font-black uppercase">Revenue</p><h2 id="d-rev" class="text-2xl font-black">₱0.00</h2></div>
+                    <div class="bg-white p-6 rounded-3xl border shadow-sm"><p class="text-red-500 text-[10px] font-black uppercase">Direct Costs</p><h2 id="d-pay" class="text-2xl font-black">₱0.00</h2></div>
+                    <div class="bg-slate-900 p-6 rounded-3xl text-white shadow-xl"><p class="text-blue-400 text-[10px] font-black uppercase">Net Margin</p><h2 id="d-margin" class="text-2xl font-black">₱0.00</h2></div>
+                    <div class="bg-white p-6 rounded-3xl border shadow-sm"><p class="text-slate-400 text-[10px] font-black uppercase">Total Staffing</p><h2 id="d-labor" class="text-2xl font-black">₱0.00</h2></div>
+                </div>
+            </div>
+
+            <div id="tab-fleet" class="tab-content">
+                <div class="bg-white rounded-3xl border shadow-sm overflow-hidden">
+                    <table class="w-full text-left">
+                        <thead class="bg-slate-50 text-[10px] font-black uppercase text-slate-400">
+                            <tr><th class="p-6">Unit ID / Timestamp</th><th class="p-6">Income</th><th class="p-6">Expense/Maint</th><th class="p-6">Personnel</th><th class="p-6">Net</th><th class="p-6 text-center no-print">Actions</th></tr>
+                        </thead>
+                        <tbody id="list-fleet" class="divide-y text-sm font-bold"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="tab-logistics" class="tab-content">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div class="bg-white p-8 rounded-[2.5rem] border shadow-sm">
+                        <h3 class="font-black text-sm uppercase text-blue-600 mb-4 italic">Dispatch & Hauling Metrics</h3>
+                        <p class="text-xs text-slate-400 mb-6">Aggregate data for logistics operations and fleet movement.</p>
+                        <div id="logistics-stats" class="grid grid-cols-2 gap-4">
+                            <div class="bg-slate-50 p-4 rounded-2xl"><p class="text-[10px] font-black uppercase">Active Units</p><h4 id="l-active" class="text-xl font-black">0</h4></div>
+                            <div class="bg-slate-50 p-4 rounded-2xl"><p class="text-[10px] font-black uppercase">Total Personnel</p><h4 id="l-staff" class="text-xl font-black">0</h4></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-staff" class="tab-content">
+                <div class="bg-white rounded-3xl border shadow-sm overflow-hidden">
+                    <table class="w-full text-left">
+                        <thead class="bg-indigo-900 text-white text-[10px] font-black uppercase">
+                            <tr><th class="p-6">Employee / Dept</th><th class="p-6">Role</th><th class="p-6">Assigned Unit</th><th class="p-6">Salary (₱)</th><th class="p-6 text-center no-print">Actions</th></tr>
+                        </thead>
+                        <tbody id="list-staff" class="divide-y text-sm font-bold"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="tab-inventory" class="tab-content">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="editor-only bg-white p-8 rounded-[2.5rem] border shadow-sm no-print">
+                        <h3 class="font-black text-sm uppercase text-blue-600 mb-4 italic">Stock Entry</h3>
+                        <div class="space-y-3">
+                            <input type="text" id="i-name" placeholder="Item Name" class="w-full p-4 rounded-xl bg-slate-50 font-bold">
+                            <input type="number" id="i-qty" placeholder="Quantity" class="w-full p-4 rounded-xl bg-slate-50 font-bold">
+                            <input type="number" id="i-cost" placeholder="Unit Cost (₱)" class="w-full p-4 rounded-xl bg-slate-50 font-bold">
+                            <button onclick="doStock()" class="w-full bg-slate-900 text-white py-4 rounded-xl font-black text-[10px] uppercase shadow-lg">Register Supply</button>
+                        </div>
+                    </div>
+                    <div class="lg:col-span-2 bg-white rounded-[2.5rem] border shadow-sm overflow-hidden">
+                        <table class="w-full text-left">
+                            <thead class="bg-slate-50 text-[10px] font-black uppercase text-slate-400">
+                                <tr><th class="p-6">Supply Item / Last Restock</th><th class="p-6">In-Stock</th><th class="p-6 text-right">Value</th><th class="p-6 text-center no-print">Actions</th></tr>
+                            </thead>
+                            <tbody id="list-inventory" class="divide-y text-sm font-bold"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-motorpool" class="tab-content">
+                <div class="lg:grid lg:grid-cols-3 gap-6">
+                    <div class="editor-only bg-white p-8 rounded-[2.5rem] border shadow-sm no-print">
+                        <h3 class="font-black text-sm uppercase text-red-600 mb-4 italic">Mechanical Job Order</h3>
+                        <div class="space-y-3">
+                            <select id="m-unit" class="w-full p-4 rounded-xl bg-slate-50 font-bold"></select>
+                            <select id="m-part-idx" class="w-full p-4 rounded-xl bg-slate-50 font-bold"></select>
+                            <input type="number" id="m-part-qty" placeholder="Part Quantity Used" class="w-full p-4 rounded-xl bg-slate-50 font-bold">
+                            <textarea id="m-jobs" placeholder="Mechanic notes..." class="w-full p-4 rounded-xl bg-slate-50 h-24 font-bold"></textarea>
+                            <button onclick="doJobOrder()" class="w-full bg-red-600 text-white py-4 rounded-xl font-black text-[10px] uppercase shadow-lg italic">Post Service Log</button>
+                        </div>
+                    </div>
+                    <div class="lg:col-span-2 space-y-4" id="list-maint"></div>
+                </div>
+            </div>
+
+            <div id="tab-po" class="tab-content">
+                <div class="bg-white rounded-3xl border shadow-sm overflow-hidden">
+                    <table class="w-full text-left">
+                        <thead class="bg-blue-900 text-white text-[10px] font-black uppercase">
+                            <tr><th class="p-6">PO Number / Date</th><th class="p-6">Vendor</th><th class="p-6">Particulars</th><th class="p-6">Unit</th><th class="p-6 text-right">Total Amount</th><th class="p-6 text-center no-print">Actions</th></tr>
+                        </thead>
+                        <tbody id="list-po" class="divide-y text-sm font-bold"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="tab-finance" class="tab-content">
+                <div class="bg-white rounded-3xl border shadow-sm overflow-hidden">
+                    <table class="w-full text-left">
+                        <thead class="bg-slate-950 text-white text-[10px] font-black uppercase">
+                            <tr><th class="p-6">Date & Time</th><th class="p-6">Unit</th><th class="p-6">Transaction</th><th class="p-6">Description</th><th class="p-6 text-right">Amount</th><th class="p-6 text-center no-print">Actions</th></tr>
+                        </thead>
+                        <tbody id="list-finance" class="divide-y text-sm font-bold"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="print-signature-block">
+                <div class="w-1/3 text-center">
+                    <div class="border-b border-black mb-1 mx-auto w-4/5 h-10"></div>
+                    <p class="text-[10px] font-black uppercase">Prepared/Requested By</p>
+                </div>
+                <div class="w-1/3 text-center">
+                    <div class="border-b border-black mb-1 mx-auto w-4/5 h-10"></div>
+                    <p class="text-[10px] font-black uppercase">Received By</p>
+                </div>
+                <div class="w-1/3 text-center">
+                    <div class="border-b border-black mb-1 mx-auto w-4/5 h-10"></div>
+                    <p class="text-[10px] font-black uppercase">Approved For Payment</p>
+                </div>
+            </div>
+
+            <div id="tab-users" class="tab-content">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="bg-white p-8 rounded-[2.5rem] border shadow-sm">
+                        <h3 class="font-black text-sm uppercase text-blue-600 mb-4 italic">Create New User</h3>
+                        <div class="space-y-3">
+                            <input type="text" id="nu-name" placeholder="Username" class="w-full p-4 rounded-xl bg-slate-50 font-bold">
+                            <input type="password" id="nu-pass" placeholder="Password" class="w-full p-4 rounded-xl bg-slate-50 font-bold">
+                            <select id="nu-role" class="w-full p-4 rounded-xl bg-slate-50 font-bold">
+                                <option value="admin">Administrator (Full Control)</option>
+                                <option value="editor">Editor (Add/Edit Data)</option>
+                                <option value="viewer">Viewer (Read-Only)</option>
+                            </select>
+                            <button onclick="addUser()" class="w-full bg-slate-900 text-white py-4 rounded-xl font-black text-[10px] uppercase shadow-lg">Generate Access</button>
+                        </div>
+                    </div>
+                    <div class="lg:col-span-2 bg-white rounded-[2.5rem] border shadow-sm overflow-hidden">
+                        <table class="w-full text-left">
+                            <thead class="bg-blue-600 text-white text-[10px] font-black uppercase">
+                                <tr><th class="p-6">Username</th><th class="p-6">Permission</th><th class="p-6 text-center">Remove Access</th></tr>
+                            </thead>
+                            <tbody id="list-users" class="divide-y text-sm font-bold"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <div id="modal-po" class="hidden fixed inset-0 bg-slate-900/90 z-[100] flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl p-8 shadow-2xl">
+            <h2 class="text-xl font-black uppercase mb-6 text-blue-900 italic">Generate Purchase Order</h2>
+            <div class="space-y-4">
+                <input type="text" id="po-vendor" placeholder="Supplier / Vendor Name" class="w-full p-4 rounded-xl bg-slate-50 font-bold">
+                <select id="po-unit" class="w-full p-4 rounded-xl bg-slate-50 font-bold"></select>
+                <input type="text" id="po-item" class="w-full p-4 rounded-xl bg-slate-50 font-bold" placeholder="Particulars / Items">
+                <input type="number" id="po-amt" class="w-full p-4 rounded-xl bg-slate-50 font-bold" placeholder="Total Agreed Amount (₱)">
+                <textarea id="po-notes" placeholder="Terms, delivery date, etc..." class="w-full p-4 rounded-xl bg-slate-50 h-24 font-bold"></textarea>
+            </div>
+            <div class="flex gap-3 mt-8">
+                <button onclick="closeModal('po')" class="flex-1 py-4 font-black text-[10px] bg-slate-100 rounded-xl uppercase">Cancel</button>
+                <button onclick="doPurchaseOrder()" class="flex-1 py-4 font-black text-[10px] bg-blue-900 text-white rounded-xl uppercase shadow-lg">Issue PO</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-staff" class="hidden fixed inset-0 bg-slate-900/90 z-[100] flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl p-8 shadow-2xl">
+            <h2 class="text-xl font-black uppercase mb-6 text-indigo-600 italic">Personnel Registration</h2>
+            <div class="space-y-4">
+                <input type="text" id="s-name" placeholder="Full Name" class="w-full p-4 rounded-xl bg-slate-50 font-bold">
+                <select id="s-dept-input" class="w-full p-4 rounded-xl bg-slate-50 font-bold">
+                    <option value="Staff and Payroll Department">Staff and Payroll Department</option>
+                    <option value="Operations">Operations</option>
+                    <option value="Logistics Department">Logistics Department</option>
+                    <option value="Maintenance / Motorpool">Maintenance / Motorpool</option>
+                    <option value="Logistics / Hauling">Logistics / Hauling</option>
+                </select>
+                <select id="s-role" class="w-full p-4 rounded-xl bg-slate-50 font-bold">
+                    <option value="Operator">Operator</option>
+                    <option value="Driver">Driver</option>
+                    <option value="Mechanic">Mechanic</option>
+                    <option value="Staff">Administrative</option>
+                    <option value="Manager">Manager</option>
+                </select>
+                <select id="s-unit" class="w-full p-4 rounded-xl bg-slate-50 font-bold"></select>
+                <input type="number" id="s-rate" placeholder="Monthly Salary / Day Rate (₱)" class="w-full p-4 rounded-xl bg-slate-50 font-bold">
+                <textarea id="s-notes" placeholder="Contact, ID Numbers, or Remarks..." class="w-full p-4 rounded-xl bg-slate-50 h-24 font-bold"></textarea>
+            </div>
+            <div class="flex gap-3 mt-8">
+                <button onclick="closeModal('staff')" class="flex-1 py-4 font-black text-[10px] bg-slate-100 rounded-xl uppercase">Cancel</button>
+                <button onclick="doAddStaff()" class="flex-1 py-4 font-black text-[10px] bg-indigo-600 text-white rounded-xl uppercase shadow-lg">Save Personnel</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-exp" class="hidden fixed inset-0 bg-slate-900/90 z-[100] flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl p-8 shadow-2xl">
+            <h2 class="text-xl font-black uppercase mb-6 text-red-600 italic">Log Purchase / Expense</h2>
+            <div class="space-y-4">
+                <select id="exp-unit" class="w-full p-4 rounded-xl bg-slate-50 font-bold"></select>
+                <input type="text" id="exp-item" class="w-full p-4 rounded-xl bg-slate-50 font-bold" placeholder="Item/Service Name (e.g. Fuel, Permit)">
+                <input type="number" id="exp-amt" class="w-full p-4 rounded-xl bg-slate-50 font-bold" placeholder="Total Cost (₱)">
+                <select id="exp-cat" class="w-full p-4 rounded-xl bg-slate-50 font-bold">
+                    <option value="Operational">Operational Expense</option>
+                    <option value="Purchase">Department Purchase</option>
+                    <option value="Permit">Regulatory/Permits</option>
+                    <option value="Misc">Other Miscellaneous</option>
+                </select>
+            </div>
+            <div class="flex gap-3 mt-8">
+                <button onclick="closeModal('exp')" class="flex-1 py-4 font-black text-[10px] bg-slate-100 rounded-xl uppercase">Cancel</button>
+                <button onclick="doExpense()" class="flex-1 py-4 font-black text-[10px] bg-red-600 text-white rounded-xl uppercase shadow-lg">Post Expense</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-edit" class="hidden fixed inset-0 bg-slate-900/90 z-[100] flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl p-8 shadow-2xl">
+            <h2 class="text-xl font-black uppercase mb-6 text-blue-600 italic">Modify Record</h2>
+            <div id="edit-fields" class="space-y-4"></div>
+            <div class="flex gap-3 mt-8">
+                <button onclick="closeModal('edit')" class="flex-1 py-4 font-black text-[10px] bg-slate-100 rounded-xl uppercase">Cancel</button>
+                <button onclick="commitEdit()" class="flex-1 py-4 font-black text-[10px] bg-blue-600 text-white rounded-xl uppercase shadow-lg">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-rev" class="hidden fixed inset-0 bg-slate-900/90 z-[100] flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl p-8 shadow-2xl">
+            <h2 class="text-xl font-black uppercase mb-6 text-green-600 italic">Log Asset Income</h2>
+            <div class="space-y-4">
+                <select id="rev-unit" class="w-full p-4 rounded-xl bg-slate-50 font-bold"></select>
+                <input type="number" id="rev-amt" class="w-full p-4 rounded-xl bg-slate-50 font-bold" placeholder="Amount (₱)">
+                <input type="text" id="rev-desc" class="w-full p-4 rounded-xl bg-slate-50 font-bold" placeholder="Service Particulars">
+            </div>
+            <div class="flex gap-3 mt-8">
+                <button onclick="closeModal('rev')" class="flex-1 py-4 font-black text-[10px] bg-slate-100 rounded-xl uppercase">Cancel</button>
+                <button onclick="doRevenue()" class="flex-1 py-4 font-black text-[10px] bg-green-600 text-white rounded-xl uppercase shadow-lg">Post Income</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-reg" class="hidden fixed inset-0 bg-slate-900/90 z-[100] flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl p-8 shadow-2xl">
+            <h2 class="text-xl font-black uppercase mb-6 text-blue-600 italic">Asset Registry</h2>
+            <div class="space-y-4">
+                <input type="text" id="r-id" placeholder="Unit ID (e.g. TRK-01)" class="w-full p-4 rounded-xl bg-slate-50 font-bold uppercase">
+                <input type="text" id="r-name" placeholder="Model / Specs" class="w-full p-4 rounded-xl bg-slate-50 font-bold">
+            </div>
+            <div class="flex gap-3 mt-8">
+                <button onclick="closeModal('reg')" class="flex-1 py-4 font-black text-[10px] bg-slate-100 rounded-xl uppercase">Cancel</button>
+                <button onclick="doRegister()" class="flex-1 py-4 font-black text-[10px] bg-blue-600 text-white rounded-xl uppercase shadow-lg">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================================
+        //  PASTE YOUR GENERATED GOOGLE APPS SCRIPT WEB APP URL HERE
+        // ==========================================================
+        const CLOUD_API_URL = "PASTE_YOUR_WEB_APP_URL_HERE";
+
+        const MASTER_USERS = { 'admin': { pass: 'admin123', role: 'admin' } };
+        let userDb = JSON.parse(localStorage.getItem('ULLSWATER_USERS')) || MASTER_USERS;
+        let activeUser = null;
+
+        const DEFAULT_DB = { 
+            fleet: [
+                { id: "TRK-101", name: "Isuzu Giga 10-Wheeler", timestamp: "01/01/2026, 08:00:00 AM" },
+                { id: "TRK-102", name: "Fuso Super Great Dump", timestamp: "01/05/2026, 09:15:00 AM" }
+            ], 
+            inventory: [
+                { name: "Heavy Duty Brake Pads", qty: 24, cost: 4500, timestamp: "01/10/2026, 02:00:00 PM" },
+                { name: "Synthetic Engine Oil (L)", qty: 120, cost: 650, timestamp: "01/12/2026, 11:30:00 AM" }
+            ], 
+            maint: [
+                { unitId: "TRK-101", jobs: "Full Engine Overhaul", partName: "Gasket Set", partQty: 1, date: "02/10/2026, 10:00:00 AM" },
+                { unitId: "TRK-102", jobs: "Hydraulic Pump Repair", partName: "Hydraulic Seal Kit", partQty: 2, date: "02/12/2026, 03:00:00 PM" },
+                { unitId: "TRK-101", jobs: "Brake System Calibration", partName: "Brake Pads", partQty: 4, date: "02/15/2026, 09:00:00 AM" },
+                { unitId: "TRK-102", jobs: "Tire Rotation & Alignment", partName: "-- LABOR ONLY --", partQty: 0, date: "02/18/2026, 11:00:00 AM" },
+                { unitId: "TRK-101", jobs: "Transmission Fluid Flush", partName: "Trans Fluid (G)", partQty: 5, date: "02/20/2026, 01:30:00 PM" },
+                { unitId: "TRK-102", jobs: "Chassis Undercoating", partName: "Sealant Spray", partQty: 3, date: "02/22/2026, 08:45:00 AM" },
+                { unitId: "TRK-101", jobs: "Air Filter Replacement", partName: "Paper Filter", partQty: 2, date: "02/25/2026, 04:15:00 PM" },
+                { unitId: "TRK-102", jobs: "Alternator Belt Tensioning", partName: "V-Belt", partQty: 1, date: "02/28/2026, 10:10:00 AM" },
+                { unitId: "TRK-101", jobs: "Radiator Descaling", partName: "Coolant Concentrate", partQty: 4, date: "03/02/2026, 09:20:00 AM" },
+                { unitId: "TRK-102", jobs: "Fuel Injector Cleaning", partName: "Injector Cleaner", partQty: 2, date: "03/05/2026, 02:50:00 PM" }
+            ], 
+            finance: [
+                { date: "03/10/2026, 09:00:00 AM", unitId: "TRK-101", type: "REVENUE", desc: "Long-haul Hauling Contract (Manila-Davao)", amount: 150000 },
+                { date: "03/12/2026, 11:00:00 AM", unitId: "TRK-102", type: "REVENUE", desc: "Aggregate Delivery Service (Local)", amount: 45000 },
+                { date: "03/15/2026, 02:00:00 PM", unitId: "TRK-101", type: "REVENUE", desc: "Warehousing & Logistics Support", amount: 75000 },
+                { date: "03/18/2026, 10:30:00 AM", unitId: "TRK-102", type: "REVENUE", desc: "Construction Site Equipment Transport", amount: 60000 },
+                { date: "03/20/2026, 04:00:00 PM", unitId: "TRK-101", type: "REVENUE", desc: "Backload Recovery Fee", amount: 25000 },
+                { date: "03/22/2026, 09:15:00 AM", unitId: "TRK-102", type: "REVENUE", desc: "Sand & Gravel Hauling (Batch 1)", amount: 38000 },
+                { date: "03/25/2026, 01:20:00 PM", unitId: "TRK-101", type: "REVENUE", desc: "Corporate Fleet Lease (Monthly)", amount: 180000 },
+                { date: "03/28/2026, 03:45:00 PM", unitId: "TRK-102", type: "REVENUE", desc: "Mining Site Debris Removal", amount: 95000 },
+                { date: "03/30/2026, 11:50:00 AM", unitId: "TRK-101", type: "REVENUE", desc: "Expedited Parts Courier Service", amount: 12000 },
+                { date: "04/02/2026, 08:30:00 AM", unitId: "TRK-102", type: "REVENUE", desc: "Lease Surcharge (Overtime)", amount: 8000 },
+                { date: "04/05/2026, 10:00:00 AM", unitId: "TRK-101", type: "COST", desc: "[Operational] Full Tank Diesel Refill", amount: 12500 },
+                { date: "04/07/2026, 02:30:00 PM", unitId: "TRK-102", type: "COST", desc: "[Permit] LTO Annual Registration Fee", amount: 8400 },
+                { date: "04/10/2026, 09:15:00 AM", unitId: "OVERHEAD", type: "COST", desc: "[Purchase] Office Supplies (Paper/Ink)", amount: 3200 },
+                { date: "04/12/2026, 11:45:00 AM", unitId: "TRK-101", type: "COST", desc: "[Misc] Driver Meals & Accommodation", amount: 2500 },
+                { date: "04/15/2026, 04:20:00 PM", unitId: "TRK-102", type: "COST", desc: "[Operational] Toll Fee Reimbursement", amount: 1850 },
+                { date: "04/18/2026, 08:00:00 AM", unitId: "OVERHEAD", type: "COST", desc: "[Operational] Utility Bill: Water & Electricity", amount: 15400 },
+                { date: "04/20/2026, 01:10:00 PM", unitId: "TRK-101", type: "COST", desc: "[Permit] LTFRB Confirmation Fee", amount: 4500 },
+                { date: "04/22/2026, 03:50:00 PM", unitId: "TRK-102", type: "COST", desc: "[Misc] Washing & Sanitation Service", amount: 1200 },
+                { date: "04/25/2026, 10:45:00 AM", unitId: "TRK-101", type: "COST", desc: "[Purchase] Emergency Roadside Kit", amount: 5600 },
+                { date: "04/28/2026, 09:30:00 AM", unitId: "OVERHEAD", type: "COST", desc: "[Misc] Security Service Monthly Fee", amount: 8000 }
+            ], 
+            staff: [
+                { name: "Juan Dela Cruz", dept: "Operations", role: "Driver", unitId: "TRK-101", rate: 25000, notes: "", timestamp: "01/01/2026, 08:00:00 AM" },
+                { name: "Maria Santos", dept: "Staff and Payroll Department", role: "Staff", unitId: "OVERHEAD", rate: 22000, notes: "", timestamp: "01/01/2026, 08:00:00 AM" }
+            ], 
+            po: [
+                { date: "04/01/2026, 09:00:00 AM", vendor: "Petron Bulk Sales", item: "5000L Industrial Diesel", amount: 325000, unitId: "OVERHEAD", notes: "Net 30 terms" },
+                { date: "04/03/2026, 11:30:00 AM", vendor: "Bridgestone Phils", item: "Set of 10 Heavy Duty Tires", amount: 145000, unitId: "TRK-101", notes: "Delivered to Motorpool" },
+                { date: "04/06/2026, 02:15:00 PM", vendor: "Ullswater Hardware", item: "Welding Rods & Steel Plates", amount: 12000, unitId: "TRK-102", notes: "Dump box reinforcement" },
+                { date: "04/08/2026, 10:00:00 AM", vendor: "Fastrack Spare Parts", item: "Air Suspension Bellows", amount: 28500, unitId: "TRK-101", notes: "Urgent repair order" },
+                { date: "04/11/2026, 04:45:00 PM", vendor: "Ace Computer Systems", item: "Fleet Tracking Hub (GPS)", amount: 45000, unitId: "OVERHEAD", notes: "Admin office installation" },
+                { date: "04/14/2026, 08:30:00 AM", vendor: "LubeMaster Ph", item: "Bulk Hydraulic Oil (200L Drum)", amount: 36000, unitId: "OVERHEAD", notes: "For stock reserve" }
+            ] 
+        };
+
+        let db = JSON.parse(localStorage.getItem('ULLSWATER_DB')) || DEFAULT_DB;
+        let currentTab = 'dashboard';
+        let currentEditTarget = null;
+
+        // ==========================================================
+        //  CLOUD COMMITS LOGIC
+        // ==========================================================
+        function showSyncNotification(text, isSpinning = true) {
+            const banner = document.getElementById('cloud-sync-banner');
+            const icon = document.getElementById('sync-icon');
+            const txt = document.getElementById('sync-text');
+            txt.innerText = text;
+            icon.className = isSpinning ? "animate-spin text-blue-400" : "text-green-400";
+            icon.innerText = isSpinning ? "⚡" : "✓";
+            banner.classList.remove('opacity-0', 'translate-y-10');
+            if(!isSpinning) {
+                setTimeout(() => { banner.classList.add('opacity-0', 'translate-y-10'); }, 3000);
+            }
+        }
+
+        async function pushToCloud() {
+            if (!CLOUD_API_URL || CLOUD_API_URL === "PASTE_YOUR_WEB_APP_URL_HERE") return;
+            showSyncNotification("Pushing database to Cloud Storage...");
+            try {
+                const response = await fetch(CLOUD_API_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(db)
+                });
+                showSyncNotification("Sync complete!", false);
+            } catch (e) {
+                console.error("Cloud push failed:", e);
+                showSyncNotification("Local Saved (Cloud Offline)", false);
+            }
+        }
+
+        async function pullFromCloud() {
+            if (!CLOUD_API_URL || CLOUD_API_URL === "PASTE_YOUR_WEB_APP_URL_HERE") {
+                alert("Please configure your CLOUD_API_URL inside the script tag first!");
+                return;
+            }
+            showSyncNotification("Fetching fresh data from Cloud...");
+            try {
+                const response = await fetch(CLOUD_API_URL);
+                const cloudData = await response.json();
+                if (cloudData && typeof cloudData === 'object' && cloudData.fleet) {
+                    db = cloudData;
+                    localStorage.setItem('ULLSWATER_DB', JSON.stringify(db));
+                    refresh();
+                    showSyncNotification("Cloud pull successful!", false);
+                } else {
+                    showSyncNotification("No valid data found on cloud", false);
+                }
+            } catch (e) {
+                console.error("Cloud pull failed:", e);
+                alert("Failed to reach cloud server. Check internet connection or Web App configurations.");
+                showSyncNotification("Pull Failed", false);
+            }
+        }
+
+        function save() {
+            localStorage.setItem('ULLSWATER_DB', JSON.stringify(db));
+            pushToCloud();
+        }
+
+        // ==========================================================
+        //  CORE ENGINE UTILITIES
+        // ==========================================================
+        function getNow() {
+            return new Date().toLocaleString('en-US', { hour12: true });
+        }
+        function fmt(n) {
+            return '₱' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function attemptLogin() {
+            let u = document.getElementById('user-input').value.trim();
+            let p = document.getElementById('pass-input').value;
+            if(userDb[u] && userDb[u].pass === p) {
+                activeUser = userDb[u];
+                activeUser.name = u;
+                document.getElementById('login-overlay').style.display = 'none';
+                document.getElementById('display-user').innerText = `SESSION: ${u} (${activeUser.role})`;
+                
+                document.querySelectorAll('.admin-only, .editor-only').forEach(el => el.style.display = 'none');
+                if(activeUser.role === 'admin') {
+                    document.querySelectorAll('.admin-only, .editor-only').forEach(el => el.style.display = 'block');
+                } else if(activeUser.role === 'editor') {
+                    document.querySelectorAll('.editor-only').forEach(el => el.style.display = 'block');
+                }
+                
+                // Automatically pull latest changes from the cloud upon safe login session initialization
+                pullFromCloud();
+                refresh();
+            } else {
+                let err = document.getElementById('login-err');
+                err.classList.remove('hidden');
+                setTimeout(() => err.classList.add('hidden'), 3000);
+            }
+        }
+
+        function logout() {
+            activeUser = null;
+            document.getElementById('user-input').value = "";
+            document.getElementById('pass-input').value = "";
+            document.getElementById('login-overlay').style.display = 'flex';
+        }
+
+        // ==========================================================
+        //  DATA OPERATIONS
+        // ==========================================================
+        function refresh() {
+            updateDropdowns();
+            renderDashboard();
+            renderFleet();
+            renderLogistics();
+            renderStaff();
+            renderInventory();
+            renderMaint();
+            renderPO();
+            renderFinance();
+            renderUsers();
+            lucide.createIcons();
+        }
+
+        function updateDropdowns() {
+            let uHtml = db.fleet.map(f => `<option value="${f.id}">${f.id} - ${f.name}</option>`).join('');
+            uHtml += `<option value="OVERHEAD">OVERHEAD / CORPORATE</option>`;
+            
+            document.getElementById('po-unit').innerHTML = uHtml;
+            document.getElementById('s-unit').innerHTML = uHtml;
+            document.getElementById('exp-unit').innerHTML = uHtml;
+            document.getElementById('rev-unit').innerHTML = uHtml;
+            document.getElementById('m-unit').innerHTML = db.fleet.map(f => `<option value="${f.id}">${f.id}</option>`).join('');
+
+            let pHtml = db.inventory.map((item, idx) => `<option value="${idx}">${item.name} (Stock: ${item.qty})</option>`).join('');
+            pHtml += `<option value="-1">-- NO SPARE PARTS (LABOR LOG ONLY) --</option>`;
+            document.getElementById('m-part-idx').innerHTML = pHtml;
+        }
+
+        function renderDashboard() {
+            let rev = db.finance.filter(f => f.type === 'REVENUE').reduce((a, b) => a + Number(b.amount), 0);
+            let cost = db.finance.filter(f => f.type === 'COST').reduce((a, b) => a + Number(b.amount), 0);
+            let staffCost = db.staff.reduce((a, b) => a + Number(b.rate), 0);
+
+            document.getElementById('d-rev').innerText = fmt(rev);
+            document.getElementById('d-pay').innerText = fmt(cost);
+            document.getElementById('d-margin').innerText = fmt(rev - cost);
+            document.getElementById('d-labor').innerText = fmt(staffCost);
+        }
+
+        function renderFleet() {
+            let html = "";
+            db.fleet.forEach((f, idx) => {
+                let fRev = db.finance.filter(x => x.unitId === f.id && x.type === 'REVENUE').reduce((a, b) => a + Number(b.amount), 0);
+                let fCost = db.finance.filter(x => x.unitId === f.id && x.type === 'COST').reduce((a, b) => a + Number(b.amount), 0);
+                let fStaff = db.staff.filter(x => x.unitId === f.id).reduce((a, b) => a + Number(b.rate), 0);
+                let net = fRev - fCost - fStaff;
+
+                html += `
+                <tr class="hover:bg-slate-50">
+                    <td class="p-6">
+                        <div class="font-extrabold text-slate-900">${f.id}</div>
+                        <div class="text-[10px] text-slate-400 font-normal">${f.name} • Registered: ${f.timestamp}</div>
+                    </td>
+                    <td class="p-6 text-green-600">${fmt(fRev)}</td>
+                    <td class="p-6 text-red-500">${fmt(fCost)}</td>
+                    <td class="p-6 text-indigo-600">${fmt(fStaff)}</td>
+                    <td class="p-6 ${net >= 0 ? 'text-slate-900 font-black' : 'text-rose-600 font-black'}">${fmt(net)}</td>
+                    <td class="p-6 text-center no-print actions-cell">
+                        <div class="flex justify-center gap-2">
+                            <button onclick="editRecord('fleet', ${idx})" class="editor-only p-2 bg-slate-100 hover:bg-blue-600 hover:text-white rounded-xl transition text-slate-600"><i data-lucide="edit-3" class="w-4 h-4"></i></button>
+                            <button onclick="removeItem('fleet', ${idx})" class="editor-only p-2 bg-slate-100 hover:bg-rose-600 hover:text-white rounded-xl transition text-slate-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </div>
+                    </td>
+                </tr>`;
+            });
+            document.getElementById('list-fleet').innerHTML = html;
+        }
+
+        function renderLogistics() {
+            document.getElementById('l-active').innerText = db.fleet.length;
+            document.getElementById('l-staff').innerText = db.staff.length;
+        }
+
+        function renderStaff() {
+            let html = "";
+            db.staff.forEach((s, idx) => {
+                html += `
+                <tr class="hover:bg-slate-50">
+                    <td class="p-6">
+                        <div class="font-extrabold text-slate-900">${s.name}</div>
+                        <div class="text-[10px] text-slate-400 font-normal">${s.dept}</div>
+                    </td>
+                    <td class="p-6 text-slate-500">${s.role}</td>
+                    <td class="p-6"><span class="bg-slate-100 px-3 py-1 rounded-full text-xs font-black">${s.unitId}</span></td>
+                    <td class="p-6">${fmt(s.rate)}</td>
+                    <td class="p-6 text-center no-print actions-cell">
+                        <div class="flex justify-center gap-2">
+                            <button onclick="editRecord('staff', ${idx})" class="editor-only p-2 bg-slate-100 hover:bg-blue-600 hover:text-white rounded-xl transition text-slate-600"><i data-lucide="edit-3" class="w-4 h-4"></i></button>
+                            <button onclick="removeItem('staff', ${idx})" class="editor-only p-2 bg-slate-100 hover:bg-rose-600 hover:text-white rounded-xl transition text-slate-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </div>
+                    </td>
+                </tr>`;
+            });
+            document.getElementById('list-staff').innerHTML = html;
+        }
+
+        function renderInventory() {
+            let html = "";
+            db.inventory.forEach((i, idx) => {
+                html += `
+                <tr class="hover:bg-slate-50">
+                    <td class="p-6">
+                        <div class="font-extrabold text-slate-900">${i.name}</div>
+                        <div class="text-[10px] text-slate-400 font-normal">Restocked: ${i.timestamp || 'N/A'}</div>
+                    </td>
+                    <td class="p-6"><span class="${i.qty <= 5 ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-800'} px-3 py-1 rounded-full text-xs font-black">${i.qty} units</span></td>
+                    <td class="p-6 text-right text-slate-900 font-extrabold">${fmt(i.qty * i.cost)}</td>
+                    <td class="p-6 text-center no-print actions-cell">
+                        <div class="flex justify-center gap-2">
+                            <button onclick="editRecord('inventory', ${idx})" class="editor-only p-2 bg-slate-100 hover:bg-blue-600 hover:text-white rounded-xl transition text-slate-600"><i data-lucide="edit-3" class="w-4 h-4"></i></button>
+                            <button onclick="removeItem('inventory', ${idx})" class="editor-only p-2 bg-slate-100 hover:bg-rose-600 hover:text-white rounded-xl transition text-slate-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </div>
+                    </td>
+                </tr>`;
+            });
+            document.getElementById('list-inventory').innerHTML = html;
+        }
+
+        function renderMaint() {
+            let html = "";
+            db.maint.forEach((m, idx) => {
+                html += `
+                <div class="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                    <div class="space-y-1">
+                        <div class="flex items-center gap-2">
+                            <span class="bg-red-100 text-red-700 px-3 py-1 rounded-xl text-xs font-black tracking-wide">${m.unitId}</span>
+                            <span class="text-xs text-slate-400">${m.date}</span>
+                        </div>
+                        <h4 class="font-extrabold text-slate-900 text-base">${m.jobs}</h4>
+                        <p class="text-xs text-slate-500 font-semibold">Allocated Materials: <span class="text-slate-800 font-bold">${m.partName || 'None'} (${m.partQty || 0} units)</span></p>
+                    </div>
+                    <button onclick="removeItem('maint', ${idx})" class="editor-only text-slate-400 hover:text-red-600 p-2 rounded-xl hover:bg-red-50 transition no-print"><i data-lucide="trash-2" class="w-5 h-5"></i></button>
+                </div>`;
+            });
+            document.getElementById('list-maint').innerHTML = html;
+        }
+
+        function renderPO() {
+            let html = "";
+            db.po.forEach((p, idx) => {
+                html += `
+                <tr class="hover:bg-slate-50">
+                    <td class="p-6">
+                        <div class="font-extrabold text-blue-900">PO-2026-${String(idx+1).padStart(4, '0')}</div>
+                        <div class="text-[10px] text-slate-400 font-normal">${p.date}</div>
+                    </td>
+                    <td class="p-6 text-slate-900">${p.vendor}</td>
+                    <td class="p-6 text-slate-500 font-semibold">
+                        <div>${p.item}</div>
+                        <div class="text-[10px] text-slate-400 italic font-normal">${p.notes || ''}</div>
+                    </td>
+                    <td class="p-6"><span class="bg-slate-100 px-3 py-1 rounded-md text-xs">${p.unitId}</span></td>
+                    <td class="p-6 text-right text-slate-900 font-black">${fmt(p.amount)}</td>
+                    <td class="p-6 text-center no-print actions-cell">
+                        <button onclick="removeItem('po', ${idx})" class="editor-only p-2 text-slate-400 hover:text-rose-600 rounded-xl transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </td>
+                </tr>`;
+            });
+            document.getElementById('list-po').innerHTML = html;
+        }
+
+        function renderFinance() {
+            let html = "";
+            db.finance.forEach((f, idx) => {
+                html += `
+                <tr class="hover:bg-slate-50">
+                    <td class="p-6 text-slate-400 text-xs">${f.date}</td>
+                    <td class="p-6"><span class="bg-slate-100 px-3 py-1 rounded-full text-xs font-black">${f.unitId}</span></td>
+                    <td class="p-6">
+                        <span class="${f.type === 'REVENUE' ? 'bg-green-100 text-green-800' : 'bg-rose-100 text-rose-800'} px-3 py-1 rounded-full text-[10px] font-black tracking-wider uppercase">${f.type}</span>
+                    </td>
+                    <td class="p-6 text-slate-700 font-semibold">${f.desc}</td>
+                    <td class="p-6 text-right font-black ${f.type === 'REVENUE' ? 'text-green-600' : 'text-slate-900'}">${f.type === 'REVENUE' ? '+' : '-'}${fmt(f.amount)}</td>
+                    <td class="p-6 text-center no-print actions-cell">
+                        <button onclick="removeItem('finance', ${idx})" class="editor-only p-2 text-slate-400 hover:text-rose-600 rounded-xl transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </td>
+                </tr>`;
+            });
+            document.getElementById('list-finance').innerHTML = html;
+        }
+
+        function renderUsers() {
+            let html = "";
+            Object.keys(userDb).forEach(username => {
+                html += `
+                <tr class="hover:bg-slate-50">
+                    <td class="p-6 font-black text-slate-900">${username}</td>
+                    <td class="p-6"><span class="bg-blue-50 text-blue-700 px-3 py-1 rounded-xl text-xs font-black uppercase">${userDb[username].role}</span></td>
+                    <td class="p-6 text-center">
+                        <button ${username === 'admin' ? 'disabled class="opacity-30"' : `onclick="deleteUser('${username}')"`} class="p-2 bg-rose-50 text-rose-600 rounded-xl hover:bg-rose-600 hover:text-white transition"><i data-lucide="user-minus" class="w-4 h-4"></i></button>
+                    </td>
+                </tr>`;
+            });
+            document.getElementById('list-users').innerHTML = html;
+        }
+
+        // ==========================================================
+        //  ACTION LOGIC IMPLEMENTATIONS
+        // ==========================================================
+        function doRegister() {
+            let id = document.getElementById('r-id').value.trim().toUpperCase();
+            let name = document.getElementById('r-name').value.trim();
+            if(!id || !name) return alert("All fields required");
+            if(db.fleet.some(f => f.id === id)) return alert("Asset ID already registered");
+
+            db.fleet.push({ id, name, timestamp: getNow() });
+            document.getElementById('r-id').value = "";
+            document.getElementById('r-name').value = "";
+            closeModal('reg');
+            save();
+            refresh();
+        }
+
+        function doAddStaff() {
+            let name = document.getElementById('s-name').value.trim();
+            let dept = document.getElementById('s-dept-input').value;
+            let role = document.getElementById('s-role').value;
+            let unitId = document.getElementById('s-unit').value;
+            let rate = Math.abs(Number(document.getElementById('s-rate').value));
+
+            if(!name || !rate) return alert("Fill operational parameters");
+
+            db.staff.push({ name, dept, role, unitId, rate, notes: document.getElementById('s-notes').value, timestamp: getNow() });
+            document.getElementById('s-name').value = "";
+            document.getElementById('s-rate').value = "";
+            document.getElementById('s-notes').value = "";
+            closeModal('staff');
+            save();
+            refresh();
+        }
+
+        function doStock() {
+            let name = document.getElementById('i-name').value.trim();
+            let qty = Math.abs(parseInt(document.getElementById('i-qty').value));
+            let cost = Math.abs(Number(document.getElementById('i-cost').value));
+
+            if(!name || isNaN(qty) || isNaN(cost)) return alert("Provide inventory numbers");
+
+            let existing = db.inventory.find(i => i.name.toLowerCase() === name.toLowerCase());
+            if(existing) {
+                existing.qty += qty;
+                existing.cost = cost;
+                existing.timestamp = getNow();
+            } else {
+                db.inventory.push({ name, qty, cost, timestamp: getNow() });
+            }
+
+            document.getElementById('i-name').value = "";
+            document.getElementById('i-qty').value = "";
+            document.getElementById('i-cost').value = "";
+            save();
+            refresh();
+        }
+
+        function doJobOrder() {
+            let unitId = document.getElementById('m-unit').value;
+            let partIdx = parseInt(document.getElementById('m-part-idx').value);
+            let partQty = Math.abs(parseInt(document.getElementById('m-part-qty').value)) || 0;
+            let jobs = document.getElementById('m-jobs').value.trim();
+
+            if(!jobs) return alert("Write job documentation logs");
+
+            let partName = "-- LABOR ONLY --";
+            if(partIdx !== -1) {
+                let part = db.inventory[partIdx];
+                if(part.qty < partQty) return alert(`Insufficient Spare Parts Stock. Only ${part.qty} items left.`);
+                part.qty -= partQty;
+                partName = part.name;
+
+                db.finance.push({
+                    date: getNow(),
+                    unitId,
+                    type: 'COST',
+                    desc: `[Motorpool Parts] ${partName} x${partQty} for ${unitId}`,
+                    amount: part.cost * partQty
+                });
+            }
+
+            db.maint.unshift({ unitId, jobs, partName, partQty, date: getNow() });
+            document.getElementById('m-part-qty').value = "";
+            document.getElementById('m-jobs').value = "";
+            save();
+            refresh();
+        }
+
+        function doPurchaseOrder() {
+            let vendor = document.getElementById('po-vendor').value.trim();
+            let unitId = document.getElementById('po-unit').value;
+            let item = document.getElementById('po-item').value.trim();
+            let amount = Math.abs(Number(document.getElementById('po-amt').value));
+            let notes = document.getElementById('po-notes').value;
+
+            if(!vendor || !item || !amount) return alert("Enter financial metrics completely");
+
+            db.po.unshift({ date: getNow(), vendor, item, amount, unitId, notes });
+            
+            db.finance.push({
+                date: getNow(),
+                unitId,
+                type: 'COST',
+                desc: `[PO Issued] ${item} to ${vendor}`,
+                amount
+            });
+
+            document.getElementById('po-vendor').value = "";
+            document.getElementById('po-item').value = "";
+            document.getElementById('po-amt').value = "";
+            document.getElementById('po-notes').value = "";
+            closeModal('po');
+            save();
+            refresh();
+        }
+
+        function doExpense() {
+            let unitId = document.getElementById('exp-unit').value;
+            let item = document.getElementById('exp-item').value.trim();
+            let amount = Math.abs(Number(document.getElementById('exp-amt').value));
+            let cat = document.getElementById('exp-cat').value;
+
+            if(!item || !amount) return alert("Complete the data entries");
+
+            db.finance.push({
+                date: getNow(),
+                unitId,
+                type: 'COST',
+                desc: `[${cat}] ${item}`,
+                amount
+            });
+
+            document.getElementById('exp-item').value = "";
+            document.getElementById('exp-amt').value = "";
+            closeModal('exp');
+            save();
+            refresh();
+        }
+
+        function doRevenue() {
+            let unitId = document.getElementById('rev-unit').value;
+            let amount = Math.abs(Number(document.getElementById('rev-amt').value));
+            let desc = document.getElementById('rev-desc').value.trim();
+
+            if(!amount || !desc) return alert("Write operational transaction details");
+
+            db.finance.push({
+                date: getNow(),
+                unitId,
+                type: 'REVENUE',
+                desc,
+                amount
+            });
+
+            document.getElementById('rev-amt').value = "";
+            document.getElementById('rev-desc').value = "";
+            closeModal('rev');
+            save();
+            refresh();
+        }
+
+        function addUser() {
+            let name = document.getElementById('nu-name').value.trim();
+            let pass = document.getElementById('nu-pass').value;
+            let role = document.getElementById('nu-role').value;
+
+            if(!name || !pass) return alert("Provide absolute access details");
+            if(userDb[name]) return alert("Username already operational");
+
+            userDb[name] = { pass, role };
+            localStorage.setItem('ULLSWATER_USERS', JSON.stringify(userDb));
+            document.getElementById('nu-name').value = "";
+            document.getElementById('nu-pass').value = "";
+            refresh();
+        }
+
+        function deleteUser(u) {
+            if(u === 'admin') return;
+            if(confirm(`Revoke clearance for ${u}?`)) {
+                delete userDb[u];
+                localStorage.setItem('ULLSWATER_USERS', JSON.stringify(userDb));
+                refresh();
+            }
+        }
+
+        // ==========================================================
+        //  RECORDS EDIT ENGINE
+        // ==========================================================
+        function editRecord(dept, idx) {
+            currentEditTarget = { dept, idx };
+            let record = db[dept][idx];
+            let html = "";
+
+            if(dept === 'fleet') {
+                html += `
+                <label class="block text-xs font-black uppercase mb-1">Specs / Model Description</label>
+                <input type="text" id="edit-f-name" value="${record.name}" class="w-full p-4 rounded-xl bg-slate-50 font-bold">`;
+            } else if(dept === 'staff') {
+                html += `
+                <label class="block text-xs font-black uppercase mb-1">Full Employee Name</label>
+                <input type="text" id="edit-s-name" value="${record.name}" class="w-full p-4 rounded-xl bg-slate-50 font-bold">
+                <label class="block text-xs font-black uppercase mb-1 mt-3">Monthly/Day Remuneration Rate (₱)</label>
+                <input type="number" id="edit-s-rate" value="${record.rate}" class="w-full p-4 rounded-xl bg-slate-50 font-bold">`;
+            } else if(dept === 'inventory') {
+                html += `
+                <label class="block text-xs font-black uppercase mb-1">Material Description</label>
+                <input type="text" id="edit-i-name" value="${record.name}" class="w-full p-4 rounded-xl bg-slate-50 font-bold">
+                <label class="block text-xs font-black uppercase mb-1 mt-3">Stock Units Count</label>
+                <input type="number" id="edit-i-qty" value="${record.qty}" class="w-full p-4 rounded-xl bg-slate-50 font-bold">
+                <label class="block text-xs font-black uppercase mb-1 mt-3">Unit Base Valuation Cost</label>
+                <input type="number" id="edit-i-cost" value="${record.cost}" class="w-full p-4 rounded-xl bg-slate-50 font-bold">`;
+            }
+
+            document.getElementById('edit-fields').innerHTML = html;
+            openModal('edit');
+        }
+
+        function commitEdit() {
+            if(!currentEditTarget) return;
+            let { dept, idx } = currentEditTarget;
+            let record = db[dept][idx];
+
+            if(dept === 'fleet') {
+                record.name = document.getElementById('edit-f-name').value.trim();
+            } else if(dept === 'staff') {
+                record.name = document.getElementById('edit-s-name').value.trim();
+                record.rate = Number(document.getElementById('edit-s-rate').value);
+            } else if(dept === 'inventory') {
+                record.name = document.getElementById('edit-i-name').value.trim();
+                record.qty = parseInt(document.getElementById('edit-i-qty').value);
+                record.cost = Number(document.getElementById('edit-i-cost').value);
+                record.timestamp = getNow();
+            }
+
+            closeModal('edit');
+            currentEditTarget = null;
+            save();
+            refresh();
+        }
+
+        // ==========================================================
+        //  DATA TRANSFER PLATFORMS (JSON/CSV)
+        // ==========================================================
+        function saveJSON() {
+            let dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(db, null, 2));
+            let downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", `ULLSWATER_SYSTEM_BACKUP_${new Date().toISOString().slice(0,10)}.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+        }
+
+        function loadJSON(input) {
+            let file = input.files[0];
+            if(!file) return;
+            let reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    let parsed = JSON.parse(e.target.result);
+                    if(parsed.fleet && parsed.inventory && parsed.finance) {
+                        db = parsed;
+                        save();
+                        refresh();
+                        alert("Database Reinitialized Successfully!");
+                    } else {
+                        alert("Invalid Database Architecture JSON schema structural configuration mapping.");
+                    }
+                } catch(err) {
+                    alert("Error processing local raw physical document strings.");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function exportCSV() {
+            if(!db[currentTab] || !Array.isArray(db[currentTab]) || db[currentTab].length === 0) {
+                alert("No transactional metrics data structure objects context in active target workspace ledger.");
+                return;
+            }
+            let schema = db[currentTab];
+            let keys = Object.keys(schema[0]);
+            let csvContent = "data:text/csv;charset=utf-8," 
+                + keys.map(k => `"${k.toUpperCase()}"`).join(",") + "\n"
+                + schema.map(row => keys.map(k => {
+                    let val = String(row[k] ?? '').replace(/"/g, '""');
+                    return `"${val}"`;
+                }).join(",")).join("\n");
+                
+            let dl = document.createElement('a');
+            dl.setAttribute("href", encodeURI(csvContent));
+            dl.setAttribute("download", `ULLSWATER_${currentTab.toUpperCase()}_LEDGER.csv`);
+            document.body.appendChild(dl);
+            dl.click();
+            dl.remove();
+        }
+
+        function importCSV(input) {
+            let file = input.files[0];
+            if(!file) return;
+            let reader = new FileReader();
+            reader.onload = function(e) {
+                let text = e.target.result;
+                let lines = text.split("\n").map(l => l.trim()).filter(l => l.length > 0);
+                if(lines.length < 2) return alert("Malformed spreadsheet payload architecture detected.");
+                
+                let keys = lines[0].split(",").map(k => k.replace(/"/g, '').toLowerCase());
+                let records = [];
+
+                for(let i=1; i<lines.length; i++) {
+                    let cells = lines[i].split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/).map(c => c.replace(/^"|"$/g, '').replace(/""/g, '"'));
+                    if(cells.length !== keys.length) continue;
+                    let obj = {};
+                    keys.forEach((k, idx) => {
+                        let val = cells[idx];
+                        if(!isNaN(val) && val.trim() !== '') {
+                            obj[k] = val.includes('.') ? parseFloat(val) : parseInt(val);
+                        } else {
+                            obj[k] = val;
+                        }
+                    });
+                    records.push(obj);
+                }
+
+                if(records.length > 0) {
+                    db[currentTab] = records;
+                    save();
+                    refresh();
+                    alert(`Imported ${records.length} items directly to ${currentTab.toUpperCase()}!`);
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function printDept() {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('print-target'));
+            document.getElementById('tab-' + currentTab).classList.add('print-target');
+            document.getElementById('print-dept-name').innerText = currentTab.toUpperCase() + " REPORT";
+            document.getElementById('print-date').innerText = getNow();
+            window.print();
+        }
+
+        function resetSystem() { if(confirm("WIPE EVERYTHING?")) { localStorage.clear(); location.reload(); } }
+        
+        function switchTab(id) {
+            currentTab = id;
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('nav button').forEach(b => b.classList.remove('nav-active'));
+            document.getElementById('tab-' + id).classList.add('active');
+            document.getElementById('nav-' + id).classList.add('nav-active');
+            document.getElementById('tab-title').innerText = id.toUpperCase();
+        }
+
+        function openModal(id) { document.getElementById('modal-'+id).classList.remove('hidden'); }
+        function closeModal(id) { document.getElementById('modal-'+id).classList.add('hidden'); }
+        function removeItem(dept, idx) { if(confirm("Remove?")) { db[dept].splice(idx, 1); save(); refresh(); } }
+
+        window.onload = () => { lucide.createIcons(); };
+    </script>
+</body>
+</html>
